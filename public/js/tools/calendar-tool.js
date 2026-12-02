@@ -47,7 +47,7 @@ window.initCalendarTool = function() {
 		});
 
 		var calendarEl 			= document.getElementById('calendar-tool'),
-			initialLocaleCode 	= 'en';
+			initialLocaleCode 	= getLocale();
 		
 			if ( $(calendarEl).length ) {
 				// calendar tool initialization
@@ -55,11 +55,16 @@ window.initCalendarTool = function() {
 					themeSystem: 'bootstrap5',
 					initialView: 'dayGridMonth',
 					nowIndicator: true,
+					// The empty end section replaces FullCalendar's default "today prev,next", which showed
+					// the navigation a second time on the right (Mantis #0011625).
 					headerToolbar: {
-						left: 'prev,next today',
-						center: 'title'
+						start: 'prev,next today',
+						center: 'title',
+						end: ''
 						//right: 'dayGridMonth,timeGridWeek,timeGridDay', 'listWeek'
 					},
+					// Weeks start on Monday, as in the React calendar and the dashboard widget.
+					firstDay: 1,
 					buttonText :{
 						today:    translations.tr_melistoolcalendar_fullcalendar_today,
 						month:    'month',
@@ -202,10 +207,11 @@ window.initCalendarTool = function() {
 				calendar.render();
 			}
 
-			// get current locale
+			// get current locale: the BO language written by the view (the header's language menu is
+			// not on the page when the tool is shown on its own, e.g. in the React back-office)
 			function getLocale() {
 				var $langCode = $("#id_meliscore_header_language .dropdown-menu li a span.active");
-					return $langCode.attr("data-lang");
+					return $('#calendar-tool').data('lang') || $langCode.attr("data-lang") || 'en';
 			}
 
 			// render calendar on activeTabId = id_meliscalendar_tool

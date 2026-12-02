@@ -40,6 +40,7 @@ const DICT: Record<Lang, Record<string, string>> = {
     err_headline: 'Veuillez corriger les champs indiqués.', err_save_headline: 'L’enregistrement de l’événement a échoué.',
     del_title: 'Confirmer la suppression', del_msg: 'Supprimer l’événement « {name} » ? Cette action est irréversible.',
     no_access: 'Vous n’avez pas les droits pour consulter le calendrier.',
+    view_new: 'Nouveau', view_old: 'Ancien',
   },
   en: {
     title: 'Calendar', subtitle: 'Drag an event onto a day, or move it to reschedule',
@@ -52,6 +53,7 @@ const DICT: Record<Lang, Record<string, string>> = {
     err_headline: 'Please fix the highlighted fields.', err_save_headline: 'Saving the event failed.',
     del_title: 'Confirm deletion', del_msg: 'Delete event "{name}"? This cannot be undone.',
     no_access: 'You do not have permission to view the calendar.',
+    view_new: 'New', view_old: 'Old',
   },
 }
 function useT() {
@@ -151,9 +153,13 @@ export default function CalendarPage() {
   const reload = () => setTick((x) => x + 1)
 
   const eventsOn = (dayIso: string) => events.filter((e) => e.start <= dayIso && dayIso <= e.end)
+  // « Événements du mois » = events overlapping the month shown, not the whole 6-week grid, whose
+  // first/last rows belong to the months around it (Mantis #11625).
+  const monthFrom = fmtISO(new Date(year, month0, 1))
+  const monthTo = fmtISO(new Date(year, month0 + 1, 0))
   const monthEvents = useMemo(
-    () => [...events].filter((e) => e.start <= rangeTo && e.end >= rangeFrom).sort((a, b) => a.start.localeCompare(b.start)),
-    [events, rangeFrom, rangeTo]
+    () => [...events].filter((e) => e.start <= monthTo && e.end >= monthFrom).sort((a, b) => a.start.localeCompare(b.start)),
+    [events, monthFrom, monthTo]
   )
 
   function gotoMonth(delta: number) {
@@ -281,7 +287,7 @@ export default function CalendarPage() {
           <p style={{ fontSize: 14, color: 'var(--color-muted-foreground)', margin: '2px 0 0' }}>{t('subtitle')}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <ViewToggle mode={mode} onChange={(m) => { setMode(m); if (m === 'iframe') setFrameLoaded(true) }} />
+          <ViewToggle mode={mode} labels={{ react: t('view_new'), iframe: t('view_old') }} onChange={(m) => { setMode(m); if (m === 'iframe') setFrameLoaded(true) }} />
           <button style={btnGhost} onClick={reload} title="↻">↻</button>
           {can('create') && <button style={btnPrimary} onClick={() => setEditing('new')}>+ {t('new_event')}</button>}
         </div>
@@ -453,16 +459,18 @@ function EventModal({ event, onClose, onSaved }: { event: CalEvent | null; onClo
   const [errTitle, setErrTitle] = useState<string | null>(null)
   const [issues, setIssues] = useState<FormIssue[]>([])
   const [confirmDel, setConfirmDel] = useState(false)
+  // The banner came from the "title required" check (not from the server): typing a title clears it.
+  const [titleMissing, setTitleMissing] = useState(false)
   const titleRef = useRef<HTMLInputElement>(null)
   useEffect(() => { titleRef.current?.focus() }, [])
 
   const titleInvalid = errTitle != null && !title.trim()
 
   async function submit() {
-    setErrTitle(null); setIssues([])
+    setErrTitle(null); setIssues([]); setTitleMissing(false)
     // Validation client : liste chaque champ requis manquant.
     if (!title.trim()) {
-      setErrTitle(t('err_headline')); setIssues([{ label: t('f_title'), message: t('err_title') }]); return
+      setErrTitle(t('err_headline')); setIssues([{ label: t('f_title'), message: t('err_title') }]); setTitleMissing(true); return
     }
     const e = end < start ? start : end
     setSaving(true)
@@ -493,7 +501,11 @@ function EventModal({ event, onClose, onSaved }: { event: CalEvent | null; onClo
           {errTitle && <FormErrorBanner title={errTitle} issues={issues} />}
           <div>
             <label style={label}>{t('f_title')}</label>
-            <input ref={titleRef} style={{ ...inputCss, ...(titleInvalid ? { borderColor: '#fca5a5' } : {}) }} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} />
+            <input ref={titleRef} style={{ ...inputCss, ...(titleInvalid ? { borderColor: '#fca5a5' } : {}) }} value={title} maxLength={255}
+              onChange={(e) => {
+                setTitle(e.target.value)
+                if (titleMissing && e.target.value.trim()) { setErrTitle(null); setIssues([]); setTitleMissing(false) }
+              }} />
           </div>
           <div style={{ display: 'flex', gap: 12 }}>
             <div style={{ flex: 1 }}>
