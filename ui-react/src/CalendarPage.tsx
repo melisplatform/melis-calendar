@@ -287,7 +287,8 @@ export default function CalendarPage() {
           <p style={{ fontSize: 14, color: 'var(--color-muted-foreground)', margin: '2px 0 0' }}>{t('subtitle')}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <ViewToggle mode={mode} labels={{ react: t('view_new'), iframe: t('view_old') }} onChange={(m) => { setMode(m); if (m === 'iframe') setFrameLoaded(true) }} />
+          {/* Back from the Old view: read the events again, they may have been changed there (Mantis #11622). */}
+          <ViewToggle mode={mode} labels={{ react: t('view_new'), iframe: t('view_old') }} onChange={(m) => { if (m === 'iframe') setFrameLoaded(true); else if (mode === 'iframe') reload(); setMode(m) }} />
           <button style={btnGhost} onClick={reload} title="↻">↻</button>
           {can('create') && <button style={btnPrimary} onClick={() => setEditing('new')}>+ {t('new_event')}</button>}
         </div>
