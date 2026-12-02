@@ -9,7 +9,9 @@
 	<div class="widget">
 		<div class="widget-body">
 			<div data-component>
-				<div id="calendar-tool"></div>
+				<?php // BO language for FullCalendar: day and month names were English in the React back-office (Mantis #0011625)
+				$boLang = substr((string) (new \Laminas\Session\Container('meliscore'))['melis-lang-locale'], 0, 2) ?: 'en'; ?>
+				<div id="calendar-tool" data-lang="<?= $this->escapeHtmlAttr($boLang) ?>"></div>
 			</div>
 		</div>
 	</div>
