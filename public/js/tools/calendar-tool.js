@@ -83,6 +83,15 @@ window.initCalendarTool = function() {
 					dayMaxEvents: true,
 					// getting event for calendar from server
 					events: '/melis/MelisCalendar/ToolCalendar/retrieveCalendarEvents',
+					// The end date is stored as the last day of the event; FullCalendar takes the end of
+					// an all-day event as the day AFTER it: shown up to the day after, the event covers
+					// its last day too (Mantis #0011622). reschedEvent takes the day off again.
+					eventDataTransform: function(eventData) {
+						if ( eventData.end ) {
+							eventData.end = moment(eventData.end).add(1, 'days').format('YYYY-MM-DD');
+						}
+						return eventData;
+					},
 					drop: function(dropInfo) {
 						var dataString = new Array();
 
@@ -118,7 +127,8 @@ window.initCalendarTool = function() {
 											id: event.id,
 											title: event.id + ' : ' + event.title, // concat id and title as calendar item event title
 											start: event.start,
-											end: event.end,
+											// last day → the day after it, as for the events of the feed
+											end: event.end ? moment(event.end).add(1, 'days').format('YYYY-MM-DD') : event.end,
 											allDay: true
 										};
 
@@ -284,7 +294,9 @@ var calendarTool = {
 		// set variable from param
 		var id 			= event.id,
 	  		start 		= moment(event.start).format('YYYY-MM-DD'),
-	  		end 		= moment(event.end).format('YYYY-MM-DD'),
+	  		// FullCalendar's end is the day after the event: saved as its last day (Mantis #0011622).
+	  		// A one-day event has no end in FullCalendar: it ends on its start day.
+	  		end 		= event.end ? moment(event.end).subtract(1, 'days').format('YYYY-MM-DD') : start,
 	  		// prepairing dataString to post to server
 			dataString 	= new Array();
 		  
