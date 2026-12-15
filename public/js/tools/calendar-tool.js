@@ -47,7 +47,7 @@ window.initCalendarTool = function() {
 		});
 
 		var calendarEl 			= document.getElementById('calendar-tool'),
-			initialLocaleCode 	= 'en';
+			initialLocaleCode 	= getLocale();
 		
 			if ( $(calendarEl).length ) {
 				// calendar tool initialization
@@ -55,11 +55,16 @@ window.initCalendarTool = function() {
 					themeSystem: 'bootstrap5',
 					initialView: 'dayGridMonth',
 					nowIndicator: true,
+					// The empty end section replaces FullCalendar's default "today prev,next", which showed
+					// the navigation a second time on the right (Mantis #0011625).
 					headerToolbar: {
-						left: 'prev,next today',
-						center: 'title'
+						start: 'prev,next today',
+						center: 'title',
+						end: ''
 						//right: 'dayGridMonth,timeGridWeek,timeGridDay', 'listWeek'
 					},
+					// Weeks start on Monday, as in the React calendar and the dashboard widget.
+					firstDay: 1,
 					buttonText :{
 						today:    translations.tr_melistoolcalendar_fullcalendar_today,
 						month:    'month',
@@ -78,6 +83,15 @@ window.initCalendarTool = function() {
 					dayMaxEvents: true,
 					// getting event for calendar from server
 					events: '/melis/MelisCalendar/ToolCalendar/retrieveCalendarEvents',
+					// The end date is stored as the last day of the event; FullCalendar takes the end of
+					// an all-day event as the day AFTER it: shown up to the day after, the event covers
+					// its last day too (Mantis #0011622). reschedEvent takes the day off again.
+					eventDataTransform: function(eventData) {
+						if ( eventData.end ) {
+							eventData.end = moment(eventData.end).add(1, 'days').format('YYYY-MM-DD');
+						}
+						return eventData;
+					},
 					drop: function(dropInfo) {
 						var dataString = new Array();
 
@@ -113,7 +127,8 @@ window.initCalendarTool = function() {
 											id: event.id,
 											title: event.id + ' : ' + event.title, // concat id and title as calendar item event title
 											start: event.start,
-											end: event.end,
+											// last day → the day after it, as for the events of the feed
+											end: event.end ? moment(event.end).add(1, 'days').format('YYYY-MM-DD') : event.end,
 											allDay: true
 										};
 
@@ -202,10 +217,11 @@ window.initCalendarTool = function() {
 				calendar.render();
 			}
 
-			// get current locale
+			// get current locale: the BO language written by the view (the header's language menu is
+			// not on the page when the tool is shown on its own, e.g. in the React back-office)
 			function getLocale() {
 				var $langCode = $("#id_meliscore_header_language .dropdown-menu li a span.active");
-					return $langCode.attr("data-lang");
+					return $('#calendar-tool').data('lang') || $langCode.attr("data-lang") || 'en';
 			}
 
 			// render calendar on activeTabId = id_meliscalendar_tool
@@ -278,7 +294,9 @@ var calendarTool = {
 		// set variable from param
 		var id 			= event.id,
 	  		start 		= moment(event.start).format('YYYY-MM-DD'),
-	  		end 		= moment(event.end).format('YYYY-MM-DD'),
+	  		// FullCalendar's end is the day after the event: saved as its last day (Mantis #0011622).
+	  		// A one-day event has no end in FullCalendar: it ends on its start day.
+	  		end 		= event.end ? moment(event.end).subtract(1, 'days').format('YYYY-MM-DD') : start,
 	  		// prepairing dataString to post to server
 			dataString 	= new Array();
 		  
